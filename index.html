@@ -397,9 +397,6 @@ function load(k,d){try{const v=localStorage.getItem(LS+k);return v?JSON.parse(v)
 function save(k,v){try{localStorage.setItem(LS+k,JSON.stringify(v));}catch(e){} try{syncHook(k);}catch(e){}}
 let PR=Object.assign({mastered:{},wrong:{},hist:[],ann:{},xo:{},seen:{}},load('prog',{}));
 let ST=Object.assign({dark:false,fs:17,sw:true,tags:true,abc:false,split:50,skills:ALLSK.slice(),src:SRCS.slice(),df:DFS.slice(),key:false},load('settings',{}));
-(function(){const OLD=['Official-style Question Bank (R&W)','FlashSAT Nov 2026 Form A','FlashSAT Nov 2026 Form B','DigitSAT Nov 2026 v1','EliteXSAT Nov 2026 Prediction','AlbertSAT Nov 2026 Verbal Prediction','AlbertSAT Full Practice Test 1','AlbertSAT October Full Test','AlbertSAT October US Verbal','AlbertSAT Sept 2026 US Version B','AlbertSAT Sept 2026 US Version','AlbertSAT June Verbal Prediction','EBRW 2','Original sample bank (v12)'];
-  const known=new Set(ST.knownSrc||OLD);let ch=false;SRCS.forEach(s=>{if(!known.has(s)){if(!ST.src.includes(s))ST.src.push(s);ch=true;}});
-  ST.src=ST.src.filter(s=>SRCS.includes(s));if(ch||!ST.knownSrc){ST.knownSrc=SRCS.slice();try{localStorage.setItem(LS+'settings',JSON.stringify(ST));}catch(e){}}})();
 let SET=load('set',null);       // active (ungraded) set
 let LAST=load('last',null);     // last graded set
 const saveP=()=>save('prog',PR), saveS=()=>save('settings',ST);
@@ -533,12 +530,11 @@ function renderQ(keep){
   // passage
   let fig='';
   if(q.fig){const w=q.fs?Math.max(320,Math.round(q.fs[0]/1.6)):720;fig='<img class="fig" src="'+DATA+'fig/'+q.fig+'" alt="Figure or table for this question" style="width:100%;max-width:'+w+'px"'+(q.fs?' width="'+q.fs[0]+'" height="'+q.fs[1]+'"':'')+'>';}
-  if(q.io)fig='<img class="fig qimg" src="'+DATA+'img/'+q.img+'" alt="Question image (original page)" width="'+q.w+'" height="'+q.h+'" style="width:100%;max-width:'+Math.max(560,Math.round(q.w*1.15))+'px">';
   $('p-fig').innerHTML=fig;
   $('p-text').innerHTML=q.P.map(blockHTML).join('');
-  $('pane-passage').classList.toggle('hidden',!q.P.length&&!q.fig&&!q.io);
-  $('divider').classList.toggle('hidden',!q.P.length&&!q.fig&&!q.io);
-  $('q-stem').innerHTML=q.io?'<span class="sub">The question and its answer choices are shown in the image. Pick your answer below.</span>':q.S;
+  $('pane-passage').classList.toggle('hidden',!q.P.length&&!q.fig);
+  $('divider').classList.toggle('hidden',!q.P.length&&!q.fig);
+  $('q-stem').innerHTML=q.S;
   // meta
   let m='';
   if(ST.tags||rev){m='<span class="tag src">'+esc(q.src)+'</span>'+(q.m?'<span class="tag">'+esc(q.m)+'</span>':'')+'<span class="tag">'+esc(q.sk)+'</span>'+(q.df!=='Unrated'?'<span class="tag">'+q.df+'</span>':'')+(q.qid?'<span class="tag">ID '+esc(q.qid)+'</span>':'')+(q.also?'<span class="tag">also in: '+esc(q.also.join(', '))+'</span>':'');}
@@ -551,7 +547,7 @@ function renderQ(keep){
     if(rev){cls=cls.replace(' sel','');const isA=q.a&&LET[i]===q.a,isP=it.pick===LET[i];
       if(isA)cls+=' ok';if(isP&&q.a&&!isA)cls+=' bad';if(isP&&!q.a)cls+=' sel';
       rt=(isA&&isP)?'<span class="rt">Correct · your answer</span>':isA?'<span class="rt">Correct</span>':isP?'<span class="rt">Your answer</span>':'';}
-    return '<div class="'+cls+'" role="radio" aria-checked="'+(it.pick===LET[i])+'" tabindex="0" data-i="'+i+'"><span class="bubble">'+LET[i]+'</span><span class="ctext">'+(q.io?'Choice '+LET[i]:c)+'</span>'+rt+
+    return '<div class="'+cls+'" role="radio" aria-checked="'+(it.pick===LET[i])+'" tabindex="0" data-i="'+i+'"><span class="bubble">'+LET[i]+'</span><span class="ctext">'+c+'</span>'+rt+
       (rev?'':'<button class="xo" data-xo="'+i+'" aria-label="Cross out choice '+LET[i]+'" tabindex="-1">'+LET[i]+'</button><button class="undo" data-undo="'+i+'" aria-label="Undo cross-out of choice '+LET[i]+'">Undo</button>')+'</div>';}).join('');
   $('qmain').classList.toggle('abcmode',abcMode&&!rev);
   $('q-abc').classList.toggle('on',abcMode);$('q-abc').setAttribute('aria-pressed',abcMode);
@@ -690,7 +686,7 @@ function renderWrong(){
   let h='<h1>Wrong answers</h1><p class="sub">Every question you got wrong when a set was graded is saved here. Answer one correctly in a set and it leaves this list for good.</p>';
   if(!ids.length)h+='<div class="card" style="margin-top:16px"><p class="sub">Nothing here yet — nice. Wrong answers will appear after you end a set.</p></div>';
   else{h+='<div class="card" style="padding:6px 8px;margin-top:14px"><table class="t"><thead><tr><th>Skill</th><th class="hide-sm">Source</th><th>Question</th><th>You picked</th><th></th></tr></thead><tbody>';
-    ids.forEach(id=>{const q=BY[id];const s=strip(q.S);h+='<tr data-open="'+id+'" class="click"><td>'+esc(q.sk)+'</td><td class="hide-sm">'+esc(q.src)+'</td><td>'+(q.io?'(image question)':esc(strip(q.P.join(' ')).slice(0,90)||s.slice(0,90))+'…')+'</td><td>'+(PR.wrong[id].pick||'—')+'</td><td><button class="btn ghost" data-rm="'+id+'" aria-label="Remove from list">✕</button></td></tr>';});
+    ids.forEach(id=>{const q=BY[id];const s=strip(q.S);h+='<tr data-open="'+id+'" class="click"><td>'+esc(q.sk)+'</td><td class="hide-sm">'+esc(q.src)+'</td><td>'+esc(strip(q.P.join(' ')).slice(0,90)||s.slice(0,90))+'…</td><td>'+(PR.wrong[id].pick||'—')+'</td><td><button class="btn ghost" data-rm="'+id+'" aria-label="Remove from list">✕</button></td></tr>';});
     h+='</tbody></table></div>';}
   $('w-body').innerHTML=h;$('w-practice').disabled=!ids.length;
   const tb=$('w-body').querySelector('tbody');
