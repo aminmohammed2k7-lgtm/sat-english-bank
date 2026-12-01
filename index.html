@@ -104,6 +104,17 @@ table.dtab caption{font-weight:700;padding:4px 0 8px;caption-side:top;text-align
 table.dtab th,table.dtab td{border:1px solid var(--border);padding:6px 12px;text-align:center}
 table.dtab th{background:var(--bg2)}
 .fig{display:block;margin:0 auto 1.1em;max-width:100%;height:auto;background:#fff;border:1px solid var(--border2);border-radius:6px}
+
+#qmain.iomode #pane-passage{flex:1 1 72%;min-width:240px;padding:16px 18px 20px}
+#qmain.iomode #pane-question{flex:0 1 28%;min-width:220px}
+#p-fig img.qimg{width:100%;max-width:none!important;height:auto;display:block;margin:0 auto;cursor:zoom-in;background:#fff}
+#p-fig img.qimg:hover{outline:2px solid var(--accent);outline-offset:2px}
+.zoomhint{font-family:var(--sans);font-size:12px;color:var(--muted);text-align:center;margin:8px 0 0}
+.lightbox{background:rgba(10,10,12,.92);z-index:5000;padding:52px 12px 12px;align-items:stretch;justify-content:stretch;cursor:zoom-out}
+.lightbox .zoom-stage{width:100%;height:100%;overflow:auto;display:flex;align-items:flex-start;justify-content:center}
+.lightbox img{height:auto;max-width:none;display:block;margin:0 auto;background:#fff;border-radius:6px;cursor:default;box-shadow:0 8px 40px rgba(0,0,0,.45)}
+.lightbox .x{position:fixed;top:10px;right:14px;z-index:5001;background:rgba(255,255,255,.18);color:#fff;border:none;border-radius:8px;font-size:28px;line-height:1;width:40px;height:40px;cursor:pointer}
+.lightbox .x:hover{background:rgba(255,255,255,.32)}
 .qhead{display:flex;align-items:center;gap:12px;background:var(--bg2);border-radius:6px;padding:6px 10px 6px 6px;margin-bottom:6px}
 .qnum{background:var(--pill);color:var(--pill-text);min-width:30px;height:30px;padding:0 8px;border-radius:4px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px}
 .markbtn{display:flex;align-items:center;gap:6px;background:none;border:none;font-size:14px;padding:4px 6px;border-radius:6px}
@@ -262,6 +273,8 @@ table.t tr.click:hover{background:var(--bg2)}
   .drawer{width:100%;max-width:100%;top:auto;height:60%;border-left:none;border-top:1px solid var(--border)}
   .qhead{flex-wrap:wrap}
   .hide-sm{display:none}
+
+  #qmain.iomode #pane-passage,#qmain.iomode #pane-question{flex:none;min-width:0;padding:16px 14px}
 }
 </style>
 </head>
@@ -391,8 +404,14 @@ table.t tr.click:hover{background:var(--bg2)}
   <div class="row"><button class="btn" id="conf-no">Cancel</button><button class="btn primary" id="conf-yes">OK</button></div>
 </div></div>
 <div class="pop" id="pop" style="display:none"></div>
+
+<div class="modal-bg lightbox" id="zoom-lb" role="dialog" aria-modal="true" aria-label="Enlarged question image">
+  <button class="x" id="zoom-x" data-close="zoom-lb" aria-label="Close">×</button>
+  <div class="zoom-stage" id="zoom-stage"><img id="zoom-img" alt="Question image"></div>
+</div>
+
 <div class="toast" id="toast" role="status"></div>
-<script src="bluebook_v14_data/bank.js?v=11"></script>
+<script src="bluebook_v14_data/bank.js?v=12"></script>
 <script>
 (function(){
 'use strict';
@@ -418,7 +437,7 @@ const LS='bb13:';
 function load(k,d){try{const v=localStorage.getItem(LS+k);return v?JSON.parse(v):d;}catch(e){return d;}}
 function save(k,v){try{localStorage.setItem(LS+k,JSON.stringify(v));}catch(e){} try{syncHook(k);}catch(e){}}
 let PR=Object.assign({mastered:{},wrong:{},hist:[],ann:{},xo:{},seen:{}},load('prog',{}));
-let ST=Object.assign({dark:false,fs:17,sw:true,tags:true,abc:false,split:50,skills:ALLSK.slice(),src:SRCS.slice(),df:DFS.slice(),key:false,exonly:true},load('settings',{}));
+let ST=Object.assign({dark:false,fs:17,sw:true,tags:true,abc:false,split:50,iosplit:72,skills:ALLSK.slice(),src:SRCS.slice(),df:DFS.slice(),key:false,exonly:true},load('settings',{}));
 (function(){const OLD=['Official-style Question Bank (R&W)','FlashSAT Nov 2026 Form A','FlashSAT Nov 2026 Form B','DigitSAT Nov 2026 v1','EliteXSAT Nov 2026 Prediction','AlbertSAT Nov 2026 Verbal Prediction','AlbertSAT Full Practice Test 1','AlbertSAT October Full Test','AlbertSAT October US Verbal','AlbertSAT Sept 2026 US Version B','AlbertSAT Sept 2026 US Version','AlbertSAT June Verbal Prediction','EBRW 2','Original sample bank (v12)'];
   const known=new Set(ST.knownSrc||OLD);let ch=false;SRCS.forEach(s=>{if(!known.has(s)){if(!ST.src.includes(s))ST.src.push(s);ch=true;}});
   ST.src=ST.src.filter(s=>SRCS.includes(s));if(ch||!ST.knownSrc){ST.knownSrc=SRCS.slice();try{localStorage.setItem(LS+'settings',JSON.stringify(ST));}catch(e){}}})();
@@ -455,8 +474,10 @@ document.addEventListener('click',e=>{const c=e.target.closest('[data-close]');i
 function applyTheme(){document.body.classList.toggle('dark',!!ST.dark);document.documentElement.style.setProperty('--fs',ST.fs+'px');
   $('h-theme').textContent=ST.dark?'Light':'Dark';$('m-theme').textContent=ST.dark?'Switch to light mode':'Switch to dark mode';
   $('m-sw').textContent=ST.sw?'Hide stopwatch':'Show stopwatch';$('m-tags').textContent=ST.tags?'Hide source tags':'Show source tags';
-  $('pane-passage').style.flexBasis=(window.innerWidth>820?ST.split+'%':'');
-  applyClock();}
+  applySplit();applyClock();}
+function hasKey(q){return !!(q&&q.a&&String(q.a).trim());}
+function ioActive(){try{const it=V&&V.set&&V.set.items[V.idx];return !!(it&&BY[it.id]&&BY[it.id].io&&cur==='quiz');}catch(e){return false;}}
+function applySplit(){if(!$('pane-passage'))return;if(window.innerWidth<=820){$('pane-passage').style.flexBasis='';return;}$('pane-passage').style.flexBasis=(ioActive()?(ST.iosplit||72):ST.split)+'%';}
 function isTimed(set){return !!(set&&set.mode==='timed');}
 const TIMED_N=20,TIMED_SEC=40*60;
 function timedLimit(){try{const n=+new URLSearchParams(location.search).get('tdur');if(n>0&&n<86400)return n;}catch(e){}return TIMED_SEC;}
@@ -483,7 +504,7 @@ function applyClock(){
 function hasEx(q){return !!(q.ex&&String(q.ex).trim());}
 function eligibleFor(flt,skipIds){
   const sk=new Set(flt.skills),sr=new Set(flt.src),df=new Set(flt.df);
-  return BANK.filter(q=>!PR.mastered[q.id]&&sk.has(q.sk)&&sr.has(q.src)&&df.has(q.df)&&(!flt.key||q.a)&&(!flt.exonly||hasEx(q))&&!(skipIds&&skipIds.has(q.id)));
+  return BANK.filter(q=>!PR.mastered[q.id]&&sk.has(q.sk)&&sr.has(q.src)&&df.has(q.df)&&(!flt.key||hasKey(q))&&(!flt.exonly||(hasEx(q)&&hasKey(q)))&&!(skipIds&&skipIds.has(q.id)));
 }
 function pickNext(set){
   const used=new Set(set.items.map(i=>i.id));
@@ -502,7 +523,7 @@ function renderHome(){
   const flt=curFlt();
   // counts per skill respect source/difficulty/key filters and exclude mastered
   const cnt={}; const sr=new Set(ST.src),df=new Set(ST.df);
-  BANK.forEach(q=>{if(!PR.mastered[q.id]&&sr.has(q.src)&&df.has(q.df)&&(!ST.key||q.a)&&(!ST.exonly||hasEx(q)))cnt[q.sk]=(cnt[q.sk]||0)+1;});
+  BANK.forEach(q=>{if(!PR.mastered[q.id]&&sr.has(q.src)&&df.has(q.df)&&(!ST.key||hasKey(q))&&(!ST.exonly||(hasEx(q)&&hasKey(q))))cnt[q.sk]=(cnt[q.sk]||0)+1;});
   let h='';
   DOMS.forEach(([d,sks])=>{
     const have=sks.filter(s=>BANK.some(q=>q.sk===s)); if(!have.length)return;
@@ -564,8 +585,8 @@ async function startNew(mode){
 async function startTimed(){
   if(SET&&!SET.ended){if(!(await confirmBox('Replace current set?','You have an ungraded set in progress. Starting a new one discards it. (Use “End & grade” to keep results.)','Start new')))return;}
   const flt=curFlt();
-  const pool=eligibleFor(flt);
-  if(!pool.length){toast('No questions available for these filters.');return;}
+  const pool=eligibleFor(flt).filter(hasKey);
+  if(!pool.length){toast('No questions with an answer key match these filters.');return;}
   const n=Math.min(TIMED_N,pool.length);
   const picked=shuffle(pool).slice(0,n);
   const limit=timedLimit(),now=Date.now();
@@ -613,11 +634,13 @@ function renderQ(keep){
   $('qt-sub').textContent=rev?(V.preview?'Wrong-answers list':'Graded set'):(V.set.mode==='wrong'?'Practising wrong answers':timed?('Timed set · '+V.set.items.length+' question'+(V.set.items.length===1?'':'s')+' · '+fmt(V.set.limit||TIMED_SEC)):'Practice set · '+ST.skills.length+' skill'+(ST.skills.length===1?'':'s'));  // passage
   let fig='';
   if(q.fig){const w=q.fs?Math.max(320,Math.round(q.fs[0]/1.6)):720;fig='<img class="fig" src="'+DATA+'fig/'+q.fig+'" alt="Figure or table for this question" style="width:100%;max-width:'+w+'px"'+(q.fs?' width="'+q.fs[0]+'" height="'+q.fs[1]+'"':'')+'>';}
-  if(q.io)fig='<img class="fig qimg" src="'+DATA+'img/'+q.img+'" alt="Question image (original page)" width="'+q.w+'" height="'+q.h+'" style="width:100%;max-width:'+Math.max(560,Math.round(q.w*1.15))+'px">';
-  $('p-fig').innerHTML=fig;
+  if(q.io)fig='<img class="fig qimg" src="'+DATA+'img/'+q.img+'" alt="Question image (original page). Click to enlarge." width="'+q.w+'" height="'+q.h+'" style="width:100%;max-width:none" tabindex="0" role="button">';
+  $('p-fig').innerHTML=fig+(q.io||q.fig?'<div class="zoomhint">Click image to enlarge</div>':'');
   $('p-text').innerHTML=q.P.map(blockHTML).join('');
   $('pane-passage').classList.toggle('hidden',!q.P.length&&!q.fig&&!q.io);
   $('divider').classList.toggle('hidden',!q.P.length&&!q.fig&&!q.io);
+  $('qmain').classList.toggle('iomode',!!q.io);
+  applySplit();
   $('q-stem').innerHTML=q.io?'<span class="sub">The question and its answer choices are shown in the image. Pick your answer below.</span>':q.S;
   // meta
   let m='';
@@ -938,9 +961,30 @@ $('m-fm').onclick=()=>{ST.fs=Math.max(13,ST.fs-1);saveS();applyTheme();};
 $('m-fp').onclick=()=>{ST.fs=Math.min(26,ST.fs+1);saveS();applyTheme();};
 $('m-tags').onclick=()=>{ST.tags=!ST.tags;saveS();applyTheme();renderQ(true);};
 $('m-set').onclick=()=>{$('more-modal').classList.remove('open');swFlush();renderSettings();show('settings');};
+
+function openZoom(src,alt){
+  const img=$('zoom-img');
+  const fit=()=>{
+    const vw=window.innerWidth,vh=Math.max(200,window.innerHeight-72);
+    const nw=img.naturalWidth||vw,nh=img.naturalHeight||vh;
+    let w=Math.min(nw,Math.max(vw*0.96,Math.min(1800,vw*1.35)));
+    let h=w*nh/nw;
+    if(h<vh*0.72&&nh>h){w=Math.min(nw,vh*0.72*nw/nh);h=w*nh/nw;}
+    if(w>nw&&nw>0){w=nw;h=nh;}
+    img.style.width=Math.round(w)+'px';
+  };
+  img.onload=fit;
+  img.src=src;img.alt=alt||'Question image';
+  if(img.complete&&img.naturalWidth)fit();
+  $('zoom-lb').classList.add('open');const st=$('zoom-stage');if(st){st.scrollTop=0;st.scrollLeft=0;}
+}
+function closeZoom(){const z=$('zoom-lb');if(z)z.classList.remove('open');}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('zoom-lb')&&$('zoom-lb').classList.contains('open')){closeZoom();e.preventDefault();e.stopPropagation();}},true);
+$('p-fig').addEventListener('click',e=>{const img=e.target.closest('img.qimg,img.fig');if(!img)return;openZoom(img.currentSrc||img.src,img.alt);});
+$('p-fig').addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.closest('img.qimg,img.fig')){e.preventDefault();e.target.click();}});
 $('t-orig').onclick=()=>{const q=BY[curItem().id];
-  $('orig-body').innerHTML=q.img?'<img class="imgview" src="'+DATA+'img/'+q.img+'" alt="Original question image">':'<p class="sub" style="text-align:center;margin:20px">This question was typed in directly, so there is no original image.</p>';
-  $('orig-modal').classList.add('open');};
+  if(q.img)openZoom(DATA+'img/'+q.img,'Original question image');
+  else{$('orig-body').innerHTML='<p class="sub" style="text-align:center;margin:20px">This question was typed in directly, so there is no original image.</p>';$('orig-modal').classList.add('open');}};
 function renderSettings(){
   const nk=BANK.filter(q=>!q.a).length;
   let h='<h1>Settings</h1>';
@@ -1014,9 +1058,9 @@ function renderSettings(){
 /* ---------- divider ---------- */
 (function(){const d=$('divider');let on=false;
   d.addEventListener('pointerdown',e=>{on=true;d.classList.add('drag');d.setPointerCapture(e.pointerId);e.preventDefault();});
-  d.addEventListener('pointermove',e=>{if(!on)return;const r=$('qmain').getBoundingClientRect();const cd=$('calc-divider');const left=$('calc-panel').classList.contains('open')?$('calc-panel').offsetWidth+(cd&&cd.offsetWidth||0):0;const pct=Math.max(25,Math.min(75,100*(e.clientX-r.left-left)/(r.width-left)));$('pane-passage').style.flexBasis=pct+'%';ST.split=Math.round(pct);});
+  d.addEventListener('pointermove',e=>{if(!on)return;const r=$('qmain').getBoundingClientRect();const cd=$('calc-divider');const left=$('calc-panel').classList.contains('open')?$('calc-panel').offsetWidth+(cd&&cd.offsetWidth||0):0;const cap=ioActive()?84:75;const pct=Math.max(25,Math.min(cap,100*(e.clientX-r.left-left)/(r.width-left)));$('pane-passage').style.flexBasis=pct+'%';if(ioActive())ST.iosplit=Math.round(pct);else ST.split=Math.round(pct);});
   const end=()=>{if(on){on=false;d.classList.remove('drag');saveS();}};d.addEventListener('pointerup',end);d.addEventListener('pointercancel',end);
-  d.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){ST.split=Math.max(25,Math.min(75,ST.split+(e.key==='ArrowLeft'?-3:3)));$('pane-passage').style.flexBasis=ST.split+'%';saveS();}});d.tabIndex=0;
+  d.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){const cap=ioActive()?84:75;const k=ioActive()?'iosplit':'split';ST[k]=Math.max(25,Math.min(cap,(ST[k]||(ioActive()?72:50))+(e.key==='ArrowLeft'?-3:3)));$('pane-passage').style.flexBasis=ST[k]+'%';saveS();}});d.tabIndex=0;
 })();
 
 /* ---------- keyboard ---------- */
