@@ -64,6 +64,7 @@ h2{font-size:18px;margin:22px 0 10px}
 .chip.on::before{content:"✓";color:var(--accent);font-weight:700}
 .chip.zero{opacity:.45}
 .startbar{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:22px;padding-top:18px;border-top:1px solid var(--border)}
+.startbar .toggle{margin-top:0;font-size:13px;max-width:16em;line-height:1.3}
 .avail{font-size:14px;color:var(--muted)}
 .avail b{color:var(--text)}
 .toggle{display:flex;align-items:center;gap:8px;font-size:14px;margin-top:12px}
@@ -303,7 +304,8 @@ table.t tr.click:hover{background:var(--bg2)}
     <label class="toggle"><input type="checkbox" id="f-noex"> Only questions with an explanation</label>
     <div class="startbar">
       <button class="btn primary lg" id="h-start">Start practice set</button>
-      <button class="btn lg" id="h-timed">20 Random · 40 min</button>
+      <button class="btn lg" id="h-timed">20 Random · 30 min</button>
+      <label class="toggle" for="f-skipwic"><input type="checkbox" id="f-skipwic"> Skip Words in Context in timed set</label>
       <button class="btn lg" id="h-start-wrong">Practise wrong answers</button>
       <button class="btn lg" id="h-start-marked">Practise marked</button>
       <span class="avail" id="h-avail"></span>
@@ -420,7 +422,7 @@ table.t tr.click:hover{background:var(--bg2)}
 </div>
 
 <div class="toast" id="toast" role="status"></div>
-<script src="bluebook_v14_data/bank.js?v=13"></script>
+<script src="bluebook_v14_data/bank.js?v=14"></script>
 <script>
 (function(){
 'use strict';
@@ -446,7 +448,7 @@ const LS='bb13:';
 function load(k,d){try{const v=localStorage.getItem(LS+k);return v?JSON.parse(v):d;}catch(e){return d;}}
 function save(k,v){try{localStorage.setItem(LS+k,JSON.stringify(v));}catch(e){} try{syncHook(k);}catch(e){}}
 let PR=Object.assign({mastered:{},wrong:{},hist:[],ann:{},xo:{},seen:{},marked:{}},load('prog',{}));
-let ST=Object.assign({dark:false,fs:17,sw:true,tags:true,abc:false,split:50,iosplit:72,skills:ALLSK.slice(),src:SRCS.slice(),df:DFS.slice(),key:false,exonly:true},load('settings',{}));
+let ST=Object.assign({dark:false,fs:17,sw:true,tags:true,abc:false,split:50,iosplit:72,skills:ALLSK.slice(),src:SRCS.slice(),df:DFS.slice(),key:false,exonly:true,skipwic:true},load('settings',{}));
 (function(){const OLD=['Official-style Question Bank (R&W)','FlashSAT Nov 2026 Form A','FlashSAT Nov 2026 Form B','DigitSAT Nov 2026 v1','EliteXSAT Nov 2026 Prediction','AlbertSAT Nov 2026 Verbal Prediction','AlbertSAT Full Practice Test 1','AlbertSAT October Full Test','AlbertSAT October US Verbal','AlbertSAT Sept 2026 US Version B','AlbertSAT Sept 2026 US Version','AlbertSAT June Verbal Prediction','EBRW 2','Original sample bank (v12)'];
   const known=new Set(ST.knownSrc||OLD);let ch=false;SRCS.forEach(s=>{if(!known.has(s)){if(!ST.src.includes(s))ST.src.push(s);ch=true;}});
   ST.src=ST.src.filter(s=>SRCS.includes(s));if(ch||!ST.knownSrc){ST.knownSrc=SRCS.slice();try{localStorage.setItem(LS+'settings',JSON.stringify(ST));}catch(e){}}})();
@@ -496,7 +498,7 @@ function flagged(it){return !!(it&&(it.flag||isMarked(it.id)));}
 function ioActive(){try{const it=V&&V.set&&V.set.items[V.idx];return !!(it&&BY[it.id]&&BY[it.id].io&&cur==='quiz');}catch(e){return false;}}
 function applySplit(){if(!$('pane-passage'))return;if(window.innerWidth<=820){$('pane-passage').style.flexBasis='';return;}$('pane-passage').style.flexBasis=(ioActive()?(ST.iosplit||72):ST.split)+'%';}
 function isTimed(set){return !!(set&&set.mode==='timed');}
-const TIMED_N=20,TIMED_SEC=40*60;
+const TIMED_N=20,TIMED_SEC=30*60;
 function timedLimit(){try{const n=+new URLSearchParams(location.search).get('tdur');if(n>0&&n<86400)return n;}catch(e){}return TIMED_SEC;}
 function remaining(set){if(!isTimed(set)||!set.deadline)return 0;return Math.max(0,(set.deadline-Date.now())/1000);}
 function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
@@ -559,7 +561,10 @@ function renderHome(){
   const nx=pool.filter(q=>hasEx(q)).length;
   $('h-avail').innerHTML='<b>'+pool.length+'</b> questions available'+(nk?' ('+nk+' with “Answer coming soon”)':'')+(!ST.exonly&&nx?' · '+nx+' with an explanation':'')+' · '+Object.keys(PR.mastered).length+' mastered';
   $('h-start').disabled=!pool.length;
-  if($('h-timed'))$('h-timed').disabled=!pool.length;
+  let tpool=eligibleFor(flt).filter(hasKey);
+  if(ST.skipwic!==false)tpool=tpool.filter(q=>q.sk!=='Words in Context');
+  if($('h-timed'))$('h-timed').disabled=!tpool.length;
+  if($('f-skipwic'))$('f-skipwic').checked=ST.skipwic!==false;
   const wn=Object.keys(PR.wrong).filter(id=>BY[id]&&!PR.mastered[id]).length;
   $('h-wrong-n').textContent=wn;$('h-wrong-n').style.display=wn?'':'none';
   $('h-start-wrong').disabled=!wn;$('h-start-wrong').textContent='Practise wrong answers'+(wn?' ('+wn+')':'');
@@ -591,6 +596,7 @@ $('home').addEventListener('click',e=>{
   saveS();renderHome();});
 $('f-key').onchange=e=>{ST.key=e.target.checked;saveS();renderHome();};
 $('f-noex').onchange=e=>{ST.exonly=e.target.checked;saveS();renderHome();};
+$('f-skipwic').onchange=e=>{ST.skipwic=e.target.checked;saveS();renderHome();};
 $('h-theme').onclick=()=>{ST.dark=!ST.dark;saveS();applyTheme();};
 $('h-stats').onclick=()=>{renderStats();show('stats');};
 $('h-wrong').onclick=()=>{renderWrong();show('wrong');};
@@ -606,7 +612,8 @@ async function startNew(mode){
 async function startTimed(){
   if(SET&&!SET.ended){if(!(await confirmBox('Replace current set?','You have an ungraded set in progress. Starting a new one discards it. (Use “End & grade” to keep results.)','Start new')))return;}
   const flt=curFlt();
-  const pool=eligibleFor(flt).filter(hasKey);
+  let pool=eligibleFor(flt).filter(hasKey);
+  if(ST.skipwic!==false)pool=pool.filter(q=>q.sk!=='Words in Context');
   if(!pool.length){toast('No questions with an answer key match these filters.');return;}
   const n=Math.min(TIMED_N,pool.length);
   const picked=shuffle(pool).slice(0,n);
