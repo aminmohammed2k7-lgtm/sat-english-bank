@@ -435,7 +435,7 @@ table.t tr.click:hover{background:var(--bg2)}
 </div>
 
 <div class="toast" id="toast" role="status"></div>
-<script src="bluebook_v14_data/bank.js?v=18"></script>
+<script src="bluebook_v14_data/bank.js?v=19"></script>
 <script>
 (function(){
 'use strict';
@@ -462,10 +462,10 @@ function load(k,d){try{const v=localStorage.getItem(LS+k);return v?JSON.parse(v)
 function save(k,v){try{localStorage.setItem(LS+k,JSON.stringify(v));}catch(e){} try{syncHook(k);}catch(e){}}
 let PR=Object.assign({mastered:{},wrong:{},hist:[],ann:{},xo:{},seen:{},marked:{},removed:{}},load('prog',{}));
 if(!PR.removed)PR.removed={};
-let ST=Object.assign({dark:false,fs:17,sw:true,tags:true,abc:false,split:50,iosplit:72,skills:ALLSK.slice(),src:SRCS.slice(),df:DFS.slice(),key:false,exonly:true,skipwic:true},load('settings',{}));
+let ST=Object.assign({dark:false,fs:17,sw:true,tags:true,abc:false,split:50,iosplit:72,skills:ALLSK.slice(),src:SRCS.slice(),df:DFS.slice(),key:false,exonly:false,skipwic:true},load('settings',{}));
 (function(){const OLD=['Official-style Question Bank (R&W)','FlashSAT Nov 2026 Form A','FlashSAT Nov 2026 Form B','DigitSAT Nov 2026 v1','EliteXSAT Nov 2026 Prediction','AlbertSAT Nov 2026 Verbal Prediction','AlbertSAT Full Practice Test 1','AlbertSAT October Full Test','AlbertSAT October US Verbal','AlbertSAT Sept 2026 US Version B','AlbertSAT Sept 2026 US Version','AlbertSAT June Verbal Prediction','EBRW 2','Original sample bank (v12)'];
   const known=new Set(ST.knownSrc||OLD);let ch=false;SRCS.forEach(s=>{if(!known.has(s)){if(!ST.src.includes(s))ST.src.push(s);ch=true;}});
-  ST.src=ST.src.filter(s=>SRCS.includes(s));if(ch||!ST.knownSrc){ST.knownSrc=SRCS.slice();try{localStorage.setItem(LS+'settings',JSON.stringify(ST));}catch(e){}}})();
+  ST.src=ST.src.filter(s=>SRCS.includes(s));if(ST.exv!==1){ST.exonly=false;ST.exv=1;ch=true;}if(ch||!ST.knownSrc){ST.knownSrc=SRCS.slice();try{localStorage.setItem(LS+'settings',JSON.stringify(ST));}catch(e){}}})();
 let SET=load('set',null);       // active (ungraded) set
 let LAST=load('last',null);     // last graded set
 const saveP=()=>save('prog',PR), saveS=()=>save('settings',ST);
