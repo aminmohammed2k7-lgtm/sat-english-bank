@@ -156,6 +156,10 @@ body.dark .markbtn.on{color:#fbbf24}
 .choice.keyok{border-color:#1e9e50;background:#d9f5e3;box-shadow:inset 0 0 0 1.5px #1e9e50}
 body.dark .choice.keyok{border-color:#4fd187;background:#173d27;box-shadow:inset 0 0 0 1.5px #4fd187}
 span.kphl{background:#ffb3b3;color:#111;border-radius:3px;padding:0 1px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.figwrap{position:relative;display:block}
+.figwrap>img{display:block}
+.kpbox{position:absolute;background:rgba(255,70,70,.32);border:2px solid rgba(214,0,0,.8);border-radius:3px;pointer-events:none;box-sizing:border-box}
+#zoom-wrap{position:relative;display:inline-block;margin:0 auto}
 .choice .rt{flex:none;font-family:var(--sans);font-size:12px;font-weight:700;border-radius:10px;padding:2px 8px}
 .choice.ok .rt{background:var(--ok);color:#fff}
 .choice.bad .rt{background:var(--bad);color:#fff}
@@ -434,11 +438,11 @@ table.t tr.click:hover{background:var(--bg2)}
 
 <div class="modal-bg lightbox" id="zoom-lb" role="dialog" aria-modal="true" aria-label="Enlarged question image">
   <button class="x" id="zoom-x" data-close="zoom-lb" aria-label="Close">×</button>
-  <div class="zoom-stage" id="zoom-stage"><img id="zoom-img" alt="Question image"></div>
+  <div class="zoom-stage" id="zoom-stage"><div class="figwrap" id="zoom-wrap"><img id="zoom-img" alt="Question image"></div></div>
 </div>
 
 <div class="toast" id="toast" role="status"></div>
-<script src="bluebook_v14_data/bank.js?v=45"></script>
+<script src="bluebook_v14_data/bank.js?v=46"></script>
 <script>
 (function(){
 'use strict';
@@ -767,6 +771,10 @@ function kpHighlight(root,kp){
     const sp=document.createElement('span');sp.className='kphl';mid.parentNode.insertBefore(sp,mid);sp.appendChild(mid);});
   return true;
 }
+function kpBoxHTML(q){
+  const b=q.kpb;if(!b||b.length<4)return '';
+  return '<span class="kpbox" aria-hidden="true" style="left:'+b[0]+'%;top:'+b[1]+'%;width:'+b[2]+'%;height:'+b[3]+'%"></span>';
+}
 function renderQ(keep){
   const it=curItem(),q=BY[it.id];if(!q){return;}
   const rev=V.review;
@@ -777,7 +785,7 @@ function renderQ(keep){
   $('qt-sub').textContent=rev?(V.preview==='marked'?'Marked questions':V.preview==='removed'?'Removed questions':V.preview?'Wrong-answers list':'Graded set'):(V.set.mode==='wrong'?'Practising wrong answers':V.set.mode==='marked'?'Practising marked questions':timed?('Timed set · '+V.set.items.length+' question'+(V.set.items.length===1?'':'s')+' · '+fmt(V.set.limit||TIMED_SEC)):'Practice set · '+ST.skills.length+' skill'+(ST.skills.length===1?'':'s'));  // passage
   let fig='';
   if(q.fig){const w=q.fs?Math.max(320,Math.round(q.fs[0]/1.6)):720;fig='<img class="fig" src="'+DATA+'fig/'+q.fig+'" alt="Figure or table for this question" style="width:100%;max-width:'+w+'px"'+(q.fs?' width="'+q.fs[0]+'" height="'+q.fs[1]+'"':'')+'>';}
-  if(q.io)fig='<img class="fig qimg" src="'+DATA+'img/'+q.img+'" alt="Question image (original page). Click to enlarge." width="'+q.w+'" height="'+q.h+'" style="width:100%;max-width:none" tabindex="0" role="button">';
+  if(q.io)fig='<div class="figwrap"><img class="fig qimg" src="'+DATA+'img/'+q.img+'" alt="Question image (original page). Click to enlarge." width="'+q.w+'" height="'+q.h+'" style="width:100%;max-width:none" tabindex="0" role="button">'+kpBoxHTML(q)+'</div>';
   $('p-fig').innerHTML=fig+(q.io||q.fig?'<div class="zoomhint">Click image to enlarge</div>':'');
   $('p-text').innerHTML=q.P.map(blockHTML).join('');
   $('pane-passage').classList.toggle('hidden',!q.P.length&&!q.fig&&!q.io);
@@ -1168,6 +1176,7 @@ function openZoom(src,alt){
   img.onload=fit;
   img.src=src;img.alt=alt||'Question image';
   if(img.complete&&img.naturalWidth)fit();
+  const zw=$('zoom-wrap');if(zw){zw.querySelectorAll('.kpbox').forEach(x=>x.remove());const cq=(V&&curItem())?BY[curItem().id]:null;if(cq&&cq.io&&cq.kpb&&src.indexOf('img/'+cq.img)>=0)zw.insertAdjacentHTML('beforeend',kpBoxHTML(cq));}
   $('zoom-lb').classList.add('open');const st=$('zoom-stage');if(st){st.scrollTop=0;st.scrollLeft=0;}
 }
 function closeZoom(){const z=$('zoom-lb');if(z)z.classList.remove('open');}
