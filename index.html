@@ -153,6 +153,9 @@ body.dark .markbtn.on{color:#fbbf24}
 .choice.crossed::after{content:"";position:absolute;left:8px;right:8px;top:50%;height:2px;background:var(--muted);opacity:.7;pointer-events:none}
 .choice.ok{border-color:var(--ok);background:var(--ok-bg);box-shadow:inset 0 0 0 1px var(--ok)}
 .choice.bad{border-color:var(--bad);background:var(--bad-bg);box-shadow:inset 0 0 0 1px var(--bad)}
+.choice.keyok{border-color:#1e9e50;background:#d9f5e3;box-shadow:inset 0 0 0 1.5px #1e9e50}
+body.dark .choice.keyok{border-color:#4fd187;background:#173d27;box-shadow:inset 0 0 0 1.5px #4fd187}
+span.kphl{background:#ffb3b3;color:#111;border-radius:3px;padding:0 1px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
 .choice .rt{flex:none;font-family:var(--sans);font-size:12px;font-weight:700;border-radius:10px;padding:2px 8px}
 .choice.ok .rt{background:var(--ok);color:#fff}
 .choice.bad .rt{background:var(--bad);color:#fff}
@@ -435,7 +438,7 @@ table.t tr.click:hover{background:var(--bg2)}
 </div>
 
 <div class="toast" id="toast" role="status"></div>
-<script src="bluebook_v14_data/bank.js?v=44"></script>
+<script src="bluebook_v14_data/bank.js?v=45"></script>
 <script>
 (function(){
 'use strict';
@@ -747,6 +750,23 @@ function explainBlock(q,open){
 }
 function choiceNote(q,i){const L=LET[i];return (q.cn&&q.cn[L])?'<div class="cnote">'+esc(q.cn[L])+'</div>':'';}
 
+function applyKP(q){
+  const kp=q.kp;if(!kp)return;
+  const roots=[$('p-text'),$('q-stem')];
+  for(const root of roots){if(root&&kpHighlight(root,kp))return;}
+}
+function kpHighlight(root,kp){
+  const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n,nodes=[],text='';
+  while((n=w.nextNode())){nodes.push([n,text.length]);text+=n.nodeValue;}
+  // whitespace-flexible, case-sensitive search
+  const pat=kp.trim().split(/\s+/).map(x=>x.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('\\s*');
+  let m;try{m=new RegExp(pat).exec(text);}catch(e){return false;}
+  if(!m)return false;
+  const a=m.index,b=a+m[0].length;
+  nodes.forEach(([nd,p])=>{const s=Math.max(a-p,0),e=Math.min(b-p,nd.nodeValue.length);if(e<=s)return;let mid=nd;if(s>0)mid=nd.splitText(s);if(e-s<mid.nodeValue.length)mid.splitText(e-s);
+    const sp=document.createElement('span');sp.className='kphl';mid.parentNode.insertBefore(sp,mid);sp.appendChild(mid);});
+  return true;
+}
 function renderQ(keep){
   const it=curItem(),q=BY[it.id];if(!q){return;}
   const rev=V.review;
@@ -773,6 +793,7 @@ function renderQ(keep){
   const xo=PR.xo[q.id]||[false,false,false,false];
   $('q-choices').innerHTML=q.C.map((c,i)=>{
     let cls='choice';if(it.pick===LET[i])cls+=' sel';if(xo[i])cls+=' crossed';
+    if(q.a&&LET[i]===q.a)cls+=' keyok';
     let rt='';
     if(rev){cls=cls.replace(' sel','');const isA=q.a&&LET[i]===q.a,isP=it.pick===LET[i];
       if(isA)cls+=' ok';if(isP&&q.a&&!isA)cls+=' bad';if(isP&&!q.a)cls+=' sel';
@@ -818,6 +839,7 @@ function renderQ(keep){
   $('nav-end').textContent=(!rev&&isTimed(V.set))?'Submit':'End set';
   $('t-calc').classList.toggle('hidden',false);
   $('nav-end').classList.toggle('hidden',rev);
+  applyKP(q);
   applyAnn();renderDrawer();
   if(!keep){$('pane-passage').scrollTop=0;$('pane-question').scrollTop=0;$('qmain').scrollTop=0;}
   applyClock();swStart();updSW();
